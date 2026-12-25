@@ -1,0 +1,43 @@
+{
+  "schema_version": "dataset-catalog/v1",
+  "artifacts": [
+    {
+      "source": "invented-local-fixture",
+      "dataset_id": "toy-shapes",
+      "revision": "71bf8cc113d8d0abb533d750fffb3931161b90ae",
+      "config": "geometry",
+      "split": "sample",
+      "path": "shapes/sample.jsonl",
+      "sha256": "ae27efe9e956c525b1ca6d03c74f0e4a26fbb42805763421df8638813d495cb8",
+      "producer": "toy-shapes-fixture",
+      "artifact_schema": "toy-shape/v1",
+      "modality": "tabular",
+      "row_count": {
+        "value": 2,
+        "measured_by": "Fixture author counted invented toy rows"
+      },
+      "license": null,
+      "upstream_rights": "unknown",
+      "admission": "metadata_only"
+    },
+    {
+      "source": "invented-local-fixture",
+      "dataset_id": "toy-shapes",
+      "revision": "71bf8cc113d8d0abb533d750fffb3931161b90ae",
+      "config": "geometry",
+      "split": "reference",
+      "path": "shapes/reference.jsonl",
+      "sha256": "8777d8fde672af90ee6ade2f07e87e36bd9047a01e138e0a0101f11351c30996",
+      "producer": "toy-shapes-fixture",
+      "artifact_schema": "toy-shape/v1",
+      "modality": "tabular",
+      "row_count": {
+        "value": 1,
+        "measured_by": "Fixture author counted invented toy rows"
+      },
+      "license": "Fixture research-only declaration",
+      "upstream_rights": "research_only",
+      "admission": "metadata_only"
+    }
+  ]
+}
