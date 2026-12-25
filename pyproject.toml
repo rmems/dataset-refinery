@@ -39,7 +39,7 @@ dev = [
 spikenaut-etl = "spikenaut_etl.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/rmems/spikenaut-telemetry-etl"
+Homepage = "https://github.com/rmems/dataset-refinery"
 Dataset = "https://huggingface.co/datasets/rmems/Spikenaut-SNN-Telemetry"
 Producer = "https://github.com/rmems/Theseus-Quarry"
 

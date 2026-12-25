@@ -1,15 +1,21 @@
-# spikenaut-telemetry-etl
+# Dataset Refinery
 
-[![Maintainability](https://qlty.sh/gh/rmems/projects/spikenaut-telemetry-etl/maintainability.svg)](https://qlty.sh/gh/rmems/projects/spikenaut-telemetry-etl)
+[![Maintainability](https://qlty.sh/gh/rmems/projects/dataset-refinery/maintainability.svg)](https://qlty.sh/gh/rmems/projects/dataset-refinery)
 
-Cleaning and validation pipeline for Spikenaut SNN telemetry, sitting between the
-Rust collectors that produce it and the Hugging Face dataset that publishes it.
+Dataset Refinery is the repository formerly named `spikenaut-telemetry-etl`.
+Its implemented pipeline cleans and validates Spikenaut SNN telemetry. The
+shared dataset catalog, SQL analytics, and additional source adapters are
+roadmap work in [#36](https://github.com/rmems/dataset-refinery/issues/36).
+
+The distribution name (`spikenaut-telemetry-etl`), Python import
+(`spikenaut_etl`), and command (`spikenaut-etl`) remain supported. Any future
+rename of these entry points needs its own compatibility review.
 
 ```
 rmems/Theseus-Quarry            Rust collectors -> raw JSONL (schema v1)
         |
         v
-rmems/spikenaut-telemetry-etl   ingest -> validate -> clean -> publish   <- this repo
+rmems/dataset-refinery         ingest -> validate -> clean -> publish   <- this repo
         |
         v
 rmems/Spikenaut-SNN-Telemetry   published dataset artifact
@@ -18,7 +24,29 @@ rmems/Spikenaut-SNN-Telemetry   published dataset artifact
 rmems/Spikenaut-SNN             model training
 ```
 
-This repository holds **code only**. No data, no LFS.
+This repository holds code and small test fixtures. Dataset snapshots live
+outside Git.
+
+## Local compatibility smoke test
+
+The validation workflow targets Linux and Python 3.14. On Windows, use WSL 2
+with a checkout and temporary output on the Linux filesystem for CI parity.
+Native Windows is outside the supported artifact-staging environment:
+staging uses POSIX advisory locks and directory-descriptor operations.
+
+Install the development dependencies, then run from the repository root:
+
+```bash
+python -m pip install -e '.[dev]'
+python -c 'import spikenaut_etl'
+spikenaut-etl --help
+reports=$(mktemp -d)
+spikenaut-etl validate --input tests/fixtures --reports "$reports"
+```
+
+The smoke test reads the committed fixtures and writes reports locally.
+For full regression coverage, run `pytest -q` and the corrupt-fixture
+checks in [the validation workflow](.github/workflows/validate.yml).
 
 ---
 
