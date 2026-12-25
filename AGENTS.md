@@ -4,11 +4,15 @@ Guidance for coding agents (Amp, Codex, Cursor, Claude Code, and others) working
 
 ## Purpose
 
-`spikenaut-telemetry-etl` is the cleaning and validation pipeline for Spikenaut SNN telemetry
+Dataset Refinery currently provides the cleaning and validation pipeline for Spikenaut SNN telemetry
 (see `README.md`). It sits between the Rust collectors (`rmems/Theseus-Quarry`, raw JSONL schema v1)
 and the published Hugging Face dataset (`rmems/Spikenaut-SNN-Telemetry`): ingest → clean →
 validate → publish (`src/spikenaut_etl/pipeline.py`). Output is written only if every gate passes on
 the cleaned data. The repository holds code and small test fixtures only: no datasets, no LFS.
+
+Keep the existing distribution, `spikenaut_etl` import, and `spikenaut-etl` CLI
+stable. See the README for the Linux/WSL smoke test and [#36](https://github.com/rmems/dataset-refinery/issues/36)
+for the shared dataset roadmap.
 
 ## Layout
 
