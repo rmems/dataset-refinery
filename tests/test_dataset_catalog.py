@@ -1,0 +1,67 @@
+import json
+from pathlib import Path
+
+import pytest
+from pydantic import ValidationError
+
+from spikenaut_etl.catalog import DatasetCatalog, load_catalog
+
+FIXTURE = Path(__file__).parent / "fixtures" / "dataset_catalog" / "catalog.json"
+
+
+def test_metadata_replay_is_independent_of_entry_order():
+    baseline = load_catalog(FIXTURE)
+    metadata = json.loads(FIXTURE.read_bytes())
+    metadata["artifacts"].reverse()
+    replay = DatasetCatalog.model_validate(metadata)
+    replay.verify_replay(baseline)
+    assert {record.upstream_rights for record in replay.artifacts} == {
+        "unknown",
+        "research_only",
+    }
+    assert all(record.admission == "metadata_only" for record in replay.artifacts)
+
+
+@pytest.mark.parametrize("change_hash", [False, True])
+def test_duplicate_artifact_identity_is_refused(change_hash):
+    metadata = json.loads(FIXTURE.read_bytes())
+    duplicate = metadata["artifacts"][0].copy()
+    if change_hash:
+        duplicate["sha256"] = "0" * 64
+    metadata["artifacts"].append(duplicate)
+    with pytest.raises(ValidationError, match="duplicate artifact identity"):
+        DatasetCatalog.model_validate(metadata)
+
+
+def test_replay_detects_changed_hash_for_the_same_pin():
+    metadata = json.loads(FIXTURE.read_bytes())
+    metadata["artifacts"][0]["sha256"] = "0" * 64
+    replay = DatasetCatalog.model_validate(metadata)
+    with pytest.raises(ValueError, match="SHA-256 differs"):
+        replay.verify_replay(load_catalog(FIXTURE))
+
+
+@pytest.mark.parametrize("index", [0, 1])
+def test_declared_rights_cannot_enable_training(index):
+    metadata = json.loads(FIXTURE.read_bytes())
+    metadata["artifacts"][index]["admission"] = "training_allowed"
+    with pytest.raises(ValidationError, match="metadata_only"):
+        DatasetCatalog.model_validate(metadata)
+
+
+@pytest.mark.parametrize("field", ["license", "revision", "row_count", "upstream_rights"])
+def test_required_metadata_is_not_inferred(field):
+    metadata = json.loads(FIXTURE.read_bytes())
+    del metadata["artifacts"][0][field]
+    with pytest.raises(ValidationError, match=field):
+        DatasetCatalog.model_validate(metadata)
+
+
+@pytest.mark.parametrize(
+    ("field", "value"), [("revision", "main"), ("path", "../toy.jsonl")]
+)
+def test_rejects_symbolic_revision_and_parent_path(field, value):
+    metadata = json.loads(FIXTURE.read_bytes())
+    metadata["artifacts"][0][field] = value
+    with pytest.raises(ValidationError, match=field):
+        DatasetCatalog.model_validate(metadata)
