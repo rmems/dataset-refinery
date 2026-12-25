@@ -17,7 +17,7 @@ from pydantic import (
 
 from .schemas import StrictRecord
 
-Name = Annotated[str, StringConstraints(strict=True, strip_whitespace=True, min_length=1)]
+Name = Annotated[str, StringConstraints(strict=True, pattern=r"\S")]
 Revision = Annotated[str, StringConstraints(strict=True, pattern=r"^[a-f0-9]{40}\z")]
 Digest = Annotated[str, StringConstraints(strict=True, pattern=r"^[a-f0-9]{64}\z")]
 ArtifactKey = tuple[str, str, str, str, str, str]
@@ -34,7 +34,7 @@ class CatalogArtifact(StrictRecord):
     revision: Revision
     config: Name
     split: Name
-    path: Annotated[str, StringConstraints(strict=True, min_length=1)]
+    path: Name
     sha256: Digest
     producer: Name
     artifact_schema: Name

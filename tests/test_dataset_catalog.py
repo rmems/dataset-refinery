@@ -95,3 +95,24 @@ def test_hex_metadata_requires_exact_length(field, width, offset):
     metadata["artifacts"][0][field] = "a" * (width + offset)
     with pytest.raises(ValidationError, match=field):
         DatasetCatalog.model_validate(metadata)
+
+
+@pytest.mark.parametrize(
+    ("field", "reason"),
+    [
+        ("dataset_id", "artifact identities differ"),
+        ("producer", "artifact metadata differs"),
+    ],
+)
+def test_replay_preserves_literal_catalog_names(field, reason):
+    baseline = load_catalog(FIXTURE)
+    metadata = json.loads(FIXTURE.read_bytes())
+    value = metadata["artifacts"][0][field] + " "
+    metadata["artifacts"][0][field] = value
+    replay = DatasetCatalog.model_validate(metadata)
+    assert getattr(replay.artifacts[0], field) == value
+    with pytest.raises(ValueError, match=reason):
+        replay.verify_replay(baseline)
+    metadata["artifacts"][0][field] = " "
+    with pytest.raises(ValidationError, match=field):
+        DatasetCatalog.model_validate(metadata)
