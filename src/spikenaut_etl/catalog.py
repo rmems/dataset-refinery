@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path
 from typing import Annotated, Literal, Self
 
@@ -33,7 +34,7 @@ class CatalogArtifact(StrictRecord):
     revision: Revision
     config: Name
     split: Name
-    path: Name
+    path: Annotated[str, StringConstraints(strict=True, min_length=1)]
     sha256: Digest
     producer: Name
     artifact_schema: Name
@@ -91,8 +92,18 @@ class DatasetCatalog(StrictRecord):
                 raise ValueError("artifact metadata differs from pinned catalog")
 
 
+def _unique_json_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    result: dict[str, object] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate catalog JSON key")
+        result[key] = value
+    return result
+
+
 def load_catalog(path: Path) -> DatasetCatalog:
-    return DatasetCatalog.model_validate_json(path.read_bytes())
+    metadata = json.loads(path.read_bytes(), object_pairs_hook=_unique_json_object)
+    return DatasetCatalog.model_validate(metadata)
 
 
 def main() -> int:

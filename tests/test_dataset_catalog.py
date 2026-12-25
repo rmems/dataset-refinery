@@ -65,3 +65,33 @@ def test_rejects_symbolic_revision_and_parent_path(field, value):
     metadata["artifacts"][0][field] = value
     with pytest.raises(ValidationError, match=field):
         DatasetCatalog.model_validate(metadata)
+
+
+def test_replay_preserves_literal_path_identity():
+    baseline = load_catalog(FIXTURE)
+    metadata = json.loads(FIXTURE.read_bytes())
+    path = metadata["artifacts"][0]["path"] + " "
+    metadata["artifacts"][0]["path"] = path
+    replay = DatasetCatalog.model_validate(metadata)
+    assert replay.artifacts[0].path == path
+    with pytest.raises(ValueError, match="artifact identities differ"):
+        replay.verify_replay(baseline)
+
+
+def test_load_rejects_duplicate_digest_key(tmp_path):
+    catalog = tmp_path / "catalog.json"
+    text = FIXTURE.read_text(encoding="utf-8")
+    extra_digest = "a" * 64
+    text = text.replace('"sha256":', f'"sha256": "{extra_digest}", "sha256":', 1)
+    catalog.write_text(text, encoding="utf-8")
+    with pytest.raises(ValueError, match="duplicate catalog JSON key"):
+        load_catalog(catalog)
+
+
+@pytest.mark.parametrize(("field", "width"), [("revision", 40), ("sha256", 64)])
+@pytest.mark.parametrize("offset", [-1, 1])
+def test_hex_metadata_requires_exact_length(field, width, offset):
+    metadata = json.loads(FIXTURE.read_bytes())
+    metadata["artifacts"][0][field] = "a" * (width + offset)
+    with pytest.raises(ValidationError, match=field):
+        DatasetCatalog.model_validate(metadata)
