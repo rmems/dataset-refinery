@@ -1,0 +1,67 @@
+{
+  "fixture_version": "objective-examples/v1",
+  "records": [
+    {
+      "objective": "cpt",
+      "source_record_id": "toy-doc-01",
+      "source_schema": "toy-document/v1",
+      "lineage_id": "toy-note-a",
+      "payload": {
+        "document_id": "note-a",
+        "text": "A tessellation covers a plane without gaps.\nA square tile is one example.",
+        "derivation": "original fixture note"
+      },
+      "source": "toy-geometry",
+      "release": "fixture-v1",
+      "original_partition": "example"
+    },
+    {
+      "objective": "sft",
+      "source_record_id": "toy-sft-01",
+      "source_schema": "toy-completion/v1",
+      "lineage_id": "toy-answer-a",
+      "payload": {
+        "prompt": "How many sides does a square have?",
+        "completion": "Four.",
+        "target_role": "assistant",
+        "loss_scope": "completion_only"
+      },
+      "source": "toy-geometry",
+      "release": "fixture-v1",
+      "original_partition": "example"
+    },
+    {
+      "objective": "preference",
+      "source_record_id": "toy-pair-01",
+      "source_schema": "toy-pair/v1",
+      "lineage_id": "toy-compare-a",
+      "payload": {
+        "pair_id": "shape-pair-a",
+        "prompt": "Name one shape with no straight sides.",
+        "chosen": "A circle.",
+        "rejected": "A triangle.",
+        "label_source": "invented fixture annotation"
+      },
+      "source": "toy-geometry",
+      "release": "fixture-v1",
+      "original_partition": "example"
+    },
+    {
+      "objective": "reward",
+      "source_record_id": "toy-verdict-01",
+      "source_schema": "toy-verdict/v1",
+      "lineage_id": "toy-score-a",
+      "payload": {
+        "task_id": "shape-task-a",
+        "output": "A hexagon has six sides.",
+        "verdict": "pass",
+        "scale": "pass_fail",
+        "verifier_revision": "toy-verifier/v1",
+        "evidence": "Invented check: expected side count was six."
+      },
+      "source": "toy-geometry",
+      "release": "fixture-v1",
+      "original_partition": "example"
+    }
+  ]
+}
