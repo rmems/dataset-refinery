@@ -1,0 +1,38 @@
+{
+  "initial": {
+    "outcome": "committed",
+    "counts": {
+      "input": 3,
+      "accepted": 2,
+      "rejected": 1
+    },
+    "active_batch": "initial",
+    "committed_batch_count": 1
+  },
+  "unchanged": {
+    "outcome": "reused",
+    "counts": null,
+    "active_batch": "initial",
+    "committed_batch_count": 1
+  },
+  "new-version": {
+    "outcome": "committed",
+    "counts": {
+      "input": 3,
+      "accepted": 2,
+      "rejected": 1
+    },
+    "active_batch": "new-version",
+    "committed_batch_count": 2
+  },
+  "incomplete": {
+    "outcome": "incomplete",
+    "counts": {
+      "input": 3,
+      "accepted": 2,
+      "rejected": 1
+    },
+    "active_batch": "new-version",
+    "committed_batch_count": 2
+  }
+}

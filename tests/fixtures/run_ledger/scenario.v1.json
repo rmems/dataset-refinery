@@ -1,0 +1,46 @@
+{
+  "version": "run-ledger-exercise/v1",
+  "required_sources": [
+    "north",
+    "south"
+  ],
+  "inputs": {
+    "north": [
+      7,
+      null
+    ],
+    "south": [
+      0
+    ]
+  },
+  "attempts": [
+    {
+      "id": "initial",
+      "transform_version": "v1",
+      "staged_sources": [
+        "north",
+        "south"
+      ]
+    },
+    {
+      "id": "unchanged",
+      "transform_version": "v1",
+      "staged_sources": []
+    },
+    {
+      "id": "new-version",
+      "transform_version": "v2",
+      "staged_sources": [
+        "north",
+        "south"
+      ]
+    },
+    {
+      "id": "incomplete",
+      "transform_version": "v3",
+      "staged_sources": [
+        "north"
+      ]
+    }
+  ]
+}
