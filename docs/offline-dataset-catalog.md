@@ -11,16 +11,20 @@ Unknown and research-only rights are recorded explicitly. Use `null` for an
 unknown license. The only admission value in v1 is `metadata_only`, even if the
 source declares a license. The validator grants no training or release rights.
 
-With the package installed, validate and replay the fixture offline:
+With the package installed, validate the fixture from standard input:
 
 ```bash
-python -m spikenaut_etl.catalog tests/fixtures/dataset_catalog/catalog.json \
-  --against tests/fixtures/dataset_catalog/catalog.json
+python -m spikenaut_etl.catalog < tests/fixtures/dataset_catalog/catalog.json
 ```
 
-Omit `--against` for standalone schema, duplicate-identity, and duplicate JSON key
-validation. Artifact paths are compared exactly, including spaces. To
-check an independently captured catalog, pass the trusted snapshot as
-`--against`. Replay is independent of entry order. It rejects added or removed
-identities and changed metadata, including a changed digest under the same pin.
-It compares metadata claims and does not verify payload bytes or row counts.
+For replay, supply a JSON array with two catalogs in order: the observed
+catalog, then the trusted snapshot. For example, with `jq` installed:
+
+```bash
+jq -s . observed.json trusted.json | python -m spikenaut_etl.catalog --replay
+```
+
+The CLI reads catalog contents only from standard input. Replay ignores entry
+order and rejects added or removed identities and changed metadata, including
+a changed digest under the same pin. It compares metadata claims and does not
+verify payload bytes or row counts.

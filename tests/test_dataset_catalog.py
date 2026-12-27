@@ -1,10 +1,12 @@
 import json
+import sys
+from io import StringIO
 from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
 
-from spikenaut_etl.catalog import DatasetCatalog, load_catalog
+from spikenaut_etl.catalog import DatasetCatalog, load_catalog, main
 
 FIXTURE = Path(__file__).parent / "fixtures" / "dataset_catalog" / "catalog.json"
 
@@ -116,3 +118,14 @@ def test_replay_preserves_literal_catalog_names(field, reason):
     metadata["artifacts"][0][field] = " "
     with pytest.raises(ValidationError, match=field):
         DatasetCatalog.model_validate(metadata)
+
+
+@pytest.mark.parametrize("replay", [False, True])
+def test_cli_validates_catalogs_from_stdin(monkeypatch, capsys, replay):
+    metadata = json.loads(FIXTURE.read_bytes())
+    args = ["catalog", "--replay"] if replay else ["catalog"]
+    document = [metadata, metadata] if replay else metadata
+    monkeypatch.setattr(sys, "argv", args)
+    monkeypatch.setattr(sys, "stdin", StringIO(json.dumps(document)))
+    assert main() == 0
+    assert "Validated 2 metadata record(s)" in capsys.readouterr().out

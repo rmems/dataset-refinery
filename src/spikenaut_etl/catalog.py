@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from pathlib import Path
 from typing import Annotated, Literal, Self
 
@@ -108,15 +109,22 @@ def load_catalog(path: Path) -> DatasetCatalog:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("catalog", type=Path)
     parser.add_argument(
-        "--against", type=Path, help="trusted metadata snapshot for replay"
+        "--replay",
+        action="store_true",
+        help="read [observed, trusted] catalogs from stdin",
     )
     args = parser.parse_args()
     try:
-        catalog = load_catalog(args.catalog)
-        if args.against is not None:
-            catalog.verify_replay(load_catalog(args.against))
+        metadata = json.load(sys.stdin, object_pairs_hook=_unique_json_object)
+        if args.replay:
+            if not isinstance(metadata, list) or len(metadata) != 2:
+                raise ValueError("replay requires [observed, trusted] catalogs")
+            observed, trusted = metadata
+            catalog = DatasetCatalog.model_validate(observed)
+            catalog.verify_replay(DatasetCatalog.model_validate(trusted))
+        else:
+            catalog = DatasetCatalog.model_validate(metadata)
     except ValidationError as exc:
         parser.exit(1, f"{exc.title}: {exc.error_count()} metadata validation error(s)\n")
     except (OSError, ValueError) as exc:
