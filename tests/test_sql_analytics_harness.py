@@ -25,6 +25,7 @@ def _count_fixture_rows():
     with (FIXTURES / "telemetry.csv").open(encoding="utf-8", newline="") as source:
         rows = list(csv.DictReader(source))
     unique_keys = {(row["session_id"], row["sample_id"]) for row in rows}
+    assert len({tuple(row.values()) for row in rows}) > len(unique_keys)
     return {
         "row_count": len(rows),
         "missing_power_count": sum(row["power_w"] == "" for row in rows),
@@ -40,7 +41,7 @@ def _count_fixture_rows():
         {"row_count": 5},
         {"missing_power_count": 0, "zero_power_count": 6},
         {"duplicate_row_count": 1},
-        {"zero_power_count": 4.0},
+        {"zero_power_count": 3.0},
     ],
 )
 def test_checks_learner_result_against_hand_counted_fixture(overrides):
