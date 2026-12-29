@@ -1,6 +1,8 @@
 """Artifact publication rejects substituted ancestor directories."""
 
+import json
 import os
+import stat
 from concurrent.futures import ThreadPoolExecutor, wait
 
 import pytest
@@ -112,6 +114,46 @@ def test_publisher_lock_released_after_failure(tmp_path):
             raise ValueError("fixture failure")
     with pinned_publication(output):
         write_json(output / "manifest.json", {"complete": True})
+
+
+@pytest.mark.parametrize("operation", ["fsync", "replace"])
+def test_interrupted_manifest_write_preserves_previous_bytes(
+    tmp_path, monkeypatch, operation
+):
+    from spikenaut_etl import artifacts
+
+    output = tmp_path / "output"
+    output.mkdir()
+    manifest = output / "manifest.json"
+    previous = b'{"generation":1}\n'
+    manifest.write_bytes(previous)
+    replacement = {"generation": 2}
+    interruption = OSError(f"injected {operation} failure")
+
+    def fail_file_fsync(descriptor):
+        assert stat.S_ISREG(os.fstat(descriptor).st_mode)
+        raise interruption
+
+    def fail_replace(_source, destination, **_kwargs):
+        assert destination == manifest.name
+        raise interruption
+
+    fault = fail_file_fsync if operation == "fsync" else fail_replace
+    with pytest.raises(OSError) as caught:
+        with artifacts.pinned_publication(output), monkeypatch.context() as patch:
+            patch.setattr(artifacts.os, operation, fault)
+            write_json(manifest, replacement)
+
+    # The exact exception proves the selected pre-install hook was reached.
+    assert caught.value is interruption
+    assert manifest.read_bytes() == previous
+    assert list(output.iterdir()) == [manifest]
+
+    with artifacts.pinned_publication(output):
+        write_json(manifest, replacement)
+
+    assert json.loads(manifest.read_bytes()) == replacement
+    assert list(output.iterdir()) == [manifest]
 
 
 @pytest.mark.parametrize("create_only", [False, True])
