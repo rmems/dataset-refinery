@@ -25,16 +25,22 @@ def _count_fixture_rows():
     with (FIXTURES / "telemetry.csv").open(encoding="utf-8", newline="") as source:
         rows = list(csv.DictReader(source))
     unique_keys = {(row["session_id"], row["sample_id"]) for row in rows}
-    assert len({tuple(row.values()) for row in rows}) > len(unique_keys)
+    distinct_rows = {
+        (row["session_id"], row["sample_id"], row["power_w"]) for row in rows
+    }
+    assert len(distinct_rows) > len(unique_keys)
     missing_count = sum(row["power_w"] == "" for row in rows)
     zero_count = sum(row["power_w"] == "0" for row in rows)
-    assert missing_count != zero_count
-    return {
+    assert sum(power == "" for _, _, power in distinct_rows) < missing_count
+    assert sum(power == "0" for _, _, power in distinct_rows) < zero_count
+    counts = {
         "row_count": len(rows),
         "missing_power_count": missing_count,
         "zero_power_count": zero_count,
         "duplicate_row_count": len(rows) - len(unique_keys),
     }
+    assert len(set(counts.values())) == len(counts)
+    return counts
 
 
 @pytest.mark.parametrize(
@@ -42,9 +48,12 @@ def _count_fixture_rows():
     [
         {},
         {"row_count": 5},
-        {"missing_power_count": 2, "zero_power_count": 3},
-        {"duplicate_row_count": 1},
-        {"zero_power_count": 2.0},
+        {"missing_power_count": 5, "zero_power_count": 3},
+        {"zero_power_count": 4, "duplicate_row_count": 5},
+        {"missing_power_count": 2},
+        {"zero_power_count": 4},
+        {"duplicate_row_count": 2},
+        {"zero_power_count": 5.0},
     ],
 )
 def test_checks_learner_result_against_hand_counted_fixture(overrides):
