@@ -26,10 +26,13 @@ def _count_fixture_rows():
         rows = list(csv.DictReader(source))
     unique_keys = {(row["session_id"], row["sample_id"]) for row in rows}
     assert len({tuple(row.values()) for row in rows}) > len(unique_keys)
+    missing_count = sum(row["power_w"] == "" for row in rows)
+    zero_count = sum(row["power_w"] == "0" for row in rows)
+    assert missing_count != zero_count
     return {
         "row_count": len(rows),
-        "missing_power_count": sum(row["power_w"] == "" for row in rows),
-        "zero_power_count": sum(row["power_w"] == "0" for row in rows),
+        "missing_power_count": missing_count,
+        "zero_power_count": zero_count,
         "duplicate_row_count": len(rows) - len(unique_keys),
     }
 
@@ -39,9 +42,9 @@ def _count_fixture_rows():
     [
         {},
         {"row_count": 5},
-        {"missing_power_count": 0, "zero_power_count": 6},
+        {"missing_power_count": 2, "zero_power_count": 3},
         {"duplicate_row_count": 1},
-        {"zero_power_count": 3.0},
+        {"zero_power_count": 2.0},
     ],
 )
 def test_checks_learner_result_against_hand_counted_fixture(overrides):
