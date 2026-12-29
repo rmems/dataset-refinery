@@ -131,11 +131,14 @@ def test_interrupted_manifest_write_preserves_previous_bytes(
     interruption = OSError(f"injected {operation} failure")
 
     def fail_file_fsync(descriptor):
-        assert stat.S_ISREG(os.fstat(descriptor).st_mode)
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+            pytest.fail("Expected the staged file fsync before installation")
         raise interruption
 
     def fail_replace(_source, destination, **_kwargs):
-        assert destination == manifest.name
+        # The destination is relative to dst_dir_fd.
+        if destination != manifest.name:
+            pytest.fail(f"Expected the manifest basename, got {destination!r}")
         raise interruption
 
     fault = fail_file_fsync if operation == "fsync" else fail_replace
@@ -145,15 +148,20 @@ def test_interrupted_manifest_write_preserves_previous_bytes(
             write_json(manifest, replacement)
 
     # The exact exception proves the selected pre-install hook was reached.
-    assert caught.value is interruption
-    assert manifest.read_bytes() == previous
-    assert list(output.iterdir()) == [manifest]
+    if caught.value is not interruption:
+        pytest.fail(f"Expected the exact injected error, got {caught.value!r}")
+    if manifest.read_bytes() != previous:
+        pytest.fail("Interrupted publication changed the previous manifest bytes")
+    if list(output.iterdir()) != [manifest]:
+        pytest.fail("Interrupted publication left a staged file")
 
     with artifacts.pinned_publication(output):
         write_json(manifest, replacement)
 
-    assert json.loads(manifest.read_bytes()) == replacement
-    assert list(output.iterdir()) == [manifest]
+    if json.loads(manifest.read_bytes()) != replacement:
+        pytest.fail("Retry did not install the replacement manifest")
+    if list(output.iterdir()) != [manifest]:
+        pytest.fail("Retry left a staged file")
 
 
 @pytest.mark.parametrize("create_only", [False, True])
