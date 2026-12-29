@@ -1,3 +1,4 @@
+import csv
 import json
 import subprocess
 import sys
@@ -7,7 +8,29 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 CHECKER = ROOT / "tools" / "check_sql_analytics.py"
-EXPECTED = ROOT / "tests" / "fixtures" / "sql_analytics" / "expected.json"
+FIXTURES = ROOT / "tests" / "fixtures" / "sql_analytics"
+
+
+def _run_checker(document):
+    return subprocess.run(
+        [sys.executable, str(CHECKER)],
+        input=document,
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+
+
+def _count_fixture_rows():
+    with (FIXTURES / "telemetry.csv").open(encoding="utf-8", newline="") as source:
+        rows = list(csv.DictReader(source))
+    unique_keys = {(row["session_id"], row["sample_id"]) for row in rows}
+    return {
+        "row_count": len(rows),
+        "missing_power_count": sum(row["power_w"] == "" for row in rows),
+        "zero_power_count": sum(row["power_w"] == "0" for row in rows),
+        "duplicate_row_count": len(rows) - len(unique_keys),
+    }
 
 
 @pytest.mark.parametrize(
@@ -21,14 +44,15 @@ EXPECTED = ROOT / "tests" / "fixtures" / "sql_analytics" / "expected.json"
     ],
 )
 def test_checks_learner_result_against_hand_counted_fixture(overrides):
-    counts = json.loads(EXPECTED.read_text(encoding="utf-8"))
-    result = subprocess.run(
-        [sys.executable, str(CHECKER)],
-        input=json.dumps(counts | overrides),
-        text=True,
-        capture_output=True,
-        check=False,
-    )
+    result = _run_checker(json.dumps(_count_fixture_rows() | overrides))
     assert result.returncode == bool(overrides)
     if overrides:
         assert next(iter(overrides)) in result.stderr
+
+
+def test_repeated_result_field_is_rejected_even_if_last_count_is_correct():
+    counts = _count_fixture_rows()
+    document = '{"row_count": 0, ' + json.dumps(counts)[1:]
+    result = _run_checker(document)
+    assert result.returncode == 1
+    assert "unique keys" in result.stderr
