@@ -116,7 +116,7 @@ def main() -> int:
     )
     args = parser.parse_args()
     try:
-        metadata = json.load(sys.stdin, object_pairs_hook=_unique_json_object)
+        metadata = json.load(sys.stdin.buffer, object_pairs_hook=_unique_json_object)
         if args.replay:
             if not isinstance(metadata, list) or len(metadata) != 2:
                 raise ValueError("replay requires [observed, trusted] catalogs")
@@ -127,7 +127,7 @@ def main() -> int:
             catalog = DatasetCatalog.model_validate(metadata)
     except ValidationError as exc:
         parser.exit(1, f"{exc.title}: {exc.error_count()} metadata validation error(s)\n")
-    except (OSError, ValueError) as exc:
+    except (OSError, ValueError, RecursionError) as exc:
         parser.exit(1, f"Catalog validation failed: {exc}\n")
     print(f"Validated {len(catalog.artifacts)} metadata record(s)")
     return 0

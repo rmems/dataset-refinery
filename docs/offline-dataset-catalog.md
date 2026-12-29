@@ -18,10 +18,15 @@ python -m spikenaut_etl.catalog < tests/fixtures/dataset_catalog/catalog.json
 ```
 
 For replay, supply a JSON array with two catalogs in order: the observed
-catalog, then the trusted snapshot. For example, with `jq` installed:
+catalog, then the trusted snapshot. Use UTF-8 files without a byte order mark.
+This example wraps the original documents without parsing them, so the CLI
+can still detect duplicate keys and compare numeric values exactly:
 
 ```bash
-jq -s . observed.json trusted.json | python -m spikenaut_etl.catalog --replay
+(
+  printf '[\n' && cat -- observed.json && printf ',\n' &&
+    cat -- trusted.json && printf '\n]\n'
+) | python -m spikenaut_etl.catalog --replay
 ```
 
 The CLI reads catalog contents only from standard input. Replay ignores entry

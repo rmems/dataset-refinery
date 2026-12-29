@@ -1,6 +1,6 @@
 import json
 import sys
-from io import StringIO
+from io import BytesIO, TextIOWrapper
 from pathlib import Path
 
 import pytest
@@ -121,11 +121,29 @@ def test_replay_preserves_literal_catalog_names(field, reason):
 
 
 @pytest.mark.parametrize("replay", [False, True])
-def test_cli_validates_catalogs_from_stdin(monkeypatch, capsys, replay):
+def test_cli_validates_utf8_catalogs_from_stdin(monkeypatch, capsys, replay):
     metadata = json.loads(FIXTURE.read_bytes())
+    metadata["artifacts"][0]["producer"] = "invented-équipe"
     args = ["catalog", "--replay"] if replay else ["catalog"]
     document = [metadata, metadata] if replay else metadata
     monkeypatch.setattr(sys, "argv", args)
-    monkeypatch.setattr(sys, "stdin", StringIO(json.dumps(document)))
-    assert main() == 0
+    payload = json.dumps(document, ensure_ascii=False).encode("utf-8")
+    # An ASCII text wrapper cannot decode the producer. The CLI should read bytes.
+    with TextIOWrapper(BytesIO(payload), encoding="ascii") as stream:
+        monkeypatch.setattr(sys, "stdin", stream)
+        assert main() == 0
     assert "Validated 2 metadata record(s)" in capsys.readouterr().out
+
+
+def test_cli_replay_rejects_changed_hash(monkeypatch, capsys):
+    trusted = FIXTURE.read_bytes()
+    observed = json.loads(trusted)
+    observed["artifacts"][0]["sha256"] = "0" * 64
+    document = b"[" + json.dumps(observed).encode("utf-8") + b"," + trusted + b"]"
+    monkeypatch.setattr(sys, "argv", ["catalog", "--replay"])
+    with TextIOWrapper(BytesIO(document), encoding="ascii") as stream:
+        monkeypatch.setattr(sys, "stdin", stream)
+        with pytest.raises(SystemExit) as exc:
+            main()
+    assert exc.value.code == 1
+    assert "artifact SHA-256 differs from pinned catalog" in capsys.readouterr().err
