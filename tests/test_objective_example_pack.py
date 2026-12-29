@@ -110,8 +110,15 @@ def test_counts_have_objective_specific_units():
     }
 
 
-def test_cpt_payload_cannot_be_relabeled_as_sft():
+@pytest.mark.parametrize("reverse", [False, True])
+def test_cpt_payload_cannot_be_relabeled_as_sft(reverse):
     toy_pack = json.loads(PACK.read_bytes())
-    toy_pack["records"][0]["objective"] = "sft"
-    with pytest.raises(ValidationError, match=r"records\.0\.sft\.payload"):
+    records = toy_pack["records"]
+    if reverse:
+        records.reverse()
+    cpt_index = next(
+        index for index, record in enumerate(records) if record["objective"] == "cpt"
+    )
+    records[cpt_index]["objective"] = "sft"
+    with pytest.raises(ValidationError, match=rf"records\.{cpt_index}\.sft\.payload"):
         ExamplePack.model_validate(toy_pack)
