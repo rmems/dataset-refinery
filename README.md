@@ -34,9 +34,12 @@ with a checkout and temporary output on the Linux filesystem for CI parity.
 Native Windows is outside the supported artifact-staging environment:
 staging uses POSIX advisory locks and directory-descriptor operations.
 
-Install the development dependencies, then run from the repository root:
+From the repository root, create a Python 3.14 virtual environment and install
+the development dependencies:
 
 ```bash
+python3.14 -m venv .venv
+source .venv/bin/activate
 python -m pip install -e '.[dev]'
 python -c 'import spikenaut_etl'
 spikenaut-etl --help
