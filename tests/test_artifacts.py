@@ -1,6 +1,8 @@
 """Artifact publication rejects substituted ancestor directories."""
 
+import json
 import os
+import stat
 from concurrent.futures import ThreadPoolExecutor, wait
 
 import pytest
@@ -112,6 +114,54 @@ def test_publisher_lock_released_after_failure(tmp_path):
             raise ValueError("fixture failure")
     with pinned_publication(output):
         write_json(output / "manifest.json", {"complete": True})
+
+
+@pytest.mark.parametrize("operation", ["fsync", "replace"])
+def test_interrupted_manifest_write_preserves_previous_bytes(
+    tmp_path, monkeypatch, operation
+):
+    from spikenaut_etl import artifacts
+
+    output = tmp_path / "output"
+    output.mkdir()
+    manifest = output / "manifest.json"
+    previous = b'{"generation":1}\n'
+    manifest.write_bytes(previous)
+    replacement = {"generation": 2}
+    interruption = OSError(f"injected {operation} failure")
+
+    def fail_file_fsync(descriptor):
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+            pytest.fail("Expected the staged file fsync before installation")
+        raise interruption
+
+    def fail_replace(_source, destination, **_kwargs):
+        # The destination is relative to dst_dir_fd.
+        if destination != manifest.name:
+            pytest.fail(f"Expected the manifest basename, got {destination!r}")
+        raise interruption
+
+    fault = fail_file_fsync if operation == "fsync" else fail_replace
+    with pytest.raises(OSError) as caught:
+        with artifacts.pinned_publication(output), monkeypatch.context() as patch:
+            patch.setattr(artifacts.os, operation, fault)
+            write_json(manifest, replacement)
+
+    # The exact exception proves the selected pre-install hook was reached.
+    if caught.value is not interruption:
+        pytest.fail(f"Expected the exact injected error, got {caught.value!r}")
+    if manifest.read_bytes() != previous:
+        pytest.fail("Interrupted publication changed the previous manifest bytes")
+    if list(output.iterdir()) != [manifest]:
+        pytest.fail("Interrupted publication left a staged file")
+
+    with artifacts.pinned_publication(output):
+        write_json(manifest, replacement)
+
+    if json.loads(manifest.read_bytes()) != replacement:
+        pytest.fail("Retry did not install the replacement manifest")
+    if list(output.iterdir()) != [manifest]:
+        pytest.fail("Retry left a staged file")
 
 
 @pytest.mark.parametrize("create_only", [False, True])
