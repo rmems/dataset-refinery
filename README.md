@@ -200,8 +200,9 @@ as decreases. The summary includes the first observed pair of each kind.
 Counts describe transitions, even if a later row revisits a skipped position.
 
 Exit status is 0 for contiguous rows and 1 for discontinuities or invalid input.
-The audit requires the Clean GPU columns and a nonnegative integer `row_index`.
-Individual sensor readings may be null. Empty files and malformed rows fail
+The audit requires a nonnegative integer `row_index` and the same set of one or
+more Clean GPU sensors on every row. The cleaner can drop constant columns and
+retain null readings in varying columns. Empty files and malformed rows fail
 without a partial summary.
 The audit never fills gaps, infers elapsed time, or reads nullable NodeSync
 timestamps. It leaves validation and publication unchanged.

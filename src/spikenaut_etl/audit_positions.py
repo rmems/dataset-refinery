@@ -7,10 +7,10 @@ from pathlib import Path
 
 from pydantic import ConfigDict, TypeAdapter, ValidationError
 
-from .schemas import CleanGpuTelemetry
+from .schemas import CLEAN_COLUMNS
 
 # The legacy cleaner can retain a varying sensor with individual null readings.
-# Keep this tolerance local to the audit and require the published column set.
+# Keep this tolerance local to the audit.
 _GPU_ROW = TypeAdapter(
     dict[str, int | float | None], config=ConfigDict(strict=True, allow_inf_nan=False)
 )
@@ -30,6 +30,7 @@ class PositionAudit:
 
 
 def _positions(path: Path, chunk_size: int) -> Iterator[int]:
+    columns: frozenset[str] | None = None
     with path.open("rb") as source:
         lines = enumerate(source, start=1)
         # Grow each chunk from actual lines, without reserving chunk_size slots.
@@ -43,7 +44,15 @@ def _positions(path: Path, chunk_size: int) -> Iterator[int]:
                     raise ValueError(
                         f"{path.name}:{line_number}: invalid Clean GPU row"
                     ) from exc
-                if row.keys() != CleanGpuTelemetry.model_fields.keys():
+                # Constant sensors are dropped for the whole file by the cleaner.
+                if columns is None:
+                    columns = frozenset(row)
+                if (
+                    "row_index" not in columns
+                    or len(columns) < 2
+                    or not columns <= CLEAN_COLUMNS["neuromorphic_data"]
+                    or row.keys() != columns
+                ):
                     raise ValueError(
                         f"{path.name}:{line_number}: invalid Clean GPU columns"
                     )

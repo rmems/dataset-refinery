@@ -47,12 +47,15 @@ def _snapshot(root):
     return {p: p.read_bytes() for p in root.rglob("*") if p.is_file()}
 
 
-@pytest.mark.parametrize("missing_fan", [False, True])
-def test_audit_accepts_cleaner_output(vault, capsys, missing_fan):
+@pytest.mark.parametrize("fan", ["original", "missing", "constant"])
+def test_audit_accepts_cleaner_output(vault, capsys, fan):
     fixture = Path(__file__).parent / "fixtures" / "neuromorphic_data.jsonl"
     rows = [json.loads(line) for line in fixture.read_bytes().splitlines()]
-    if missing_fan:
+    if fan == "missing":
         del rows[1]["telemetry"]["fan_speed_pct"]
+    elif fan == "constant":
+        for row in rows:
+            row["telemetry"]["fan_speed_pct"] = 21.0
     raw = vault.parent / "raw"
     write_jsonl(rows, raw / fixture.name)
     args = [
@@ -69,9 +72,11 @@ def test_audit_accepts_cleaner_output(vault, capsys, missing_fan):
     assert main(args) == 0
     capsys.readouterr()
     before = _snapshot(vault)
-    if missing_fan:
-        published = before[vault / "full_data" / fixture.name]
+    published = before[vault / "full_data" / fixture.name]
+    if fan == "missing":
         assert json.loads(published.splitlines()[1])["fan_speed_pct"] is None
+    elif fan == "constant":
+        assert b'"fan_speed_pct"' not in published
     assert main(["audit-positions", "--input", str(vault)]) == 0
     assert json.loads(capsys.readouterr().out)["rows"] == len(rows)
     assert _snapshot(vault) == before
@@ -142,14 +147,18 @@ def test_invalid_position_is_never_replaced_or_skipped(vault, capsys, position):
     assert "neuromorphic_data.jsonl:2:" in result.err
 
 
-@pytest.mark.parametrize("change", [{"power_w": "31"}, {"timestamp": None}, {}])
-def test_invalid_gpu_shape_or_sensor_fails(vault, capsys, change):
-    row = dict(SENSORS, row_index=30)
-    if change:
-        row.update(change)
-    else:
-        del row["power_w"]
-    write_jsonl([row], vault / "full_data" / "neuromorphic_data.jsonl")
+@pytest.mark.parametrize(
+    "rows",
+    [
+        [{"row_index": 30, "power_w": "31"}],
+        [{"row_index": 30, "power_w": 31, "timestamp": None}],
+        [{"row_index": 30}],
+        [{"power_w": 31, "gpu_temp_c": 35}],
+        [{"row_index": 30, "power_w": 31}, {"row_index": 31, "gpu_temp_c": 35}],
+    ],
+)
+def test_invalid_gpu_shape_or_sensor_fails(vault, capsys, rows):
+    write_jsonl(rows, vault / "full_data" / "neuromorphic_data.jsonl")
     assert main(["audit-positions", "--input", str(vault)]) == 1
     assert "invalid Clean GPU" in capsys.readouterr().err
 
