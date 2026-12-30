@@ -185,6 +185,28 @@ Do not copy `gpu_clock_mhz` to `sm_clock_mhz` at ingest time, and do not
 zero-fill missing live sensors. The v3 builder is the only place that mapping
 is recorded, and LiveStimAdapter reads the parquet projection.
 
+### Audit published GPU positions
+
+```bash
+spikenaut-etl audit-positions --input /path/to/Vault --chunk-size 1024
+```
+
+This read-only command streams only `full_data/neuromorphic_data.jsonl` and
+prints one JSON summary. The first `row_index` is the `start_index`, so
+`30, 31, 32` is contiguous. Each adjacent pair is compared in file order,
+including across chunks. A jump from 31 to 35 counts as one gap and three
+skipped positions. Equal neighbors count as duplicates and backward steps
+as decreases. The summary includes the first observed pair of each kind.
+Counts describe transitions, even if a later row revisits a skipped position.
+
+Exit status is 0 for contiguous rows and 1 for discontinuities or invalid input.
+The audit requires a nonnegative integer `row_index` and the same set of one or
+more Clean GPU sensors on every row. The cleaner can drop constant columns and
+retain null readings in varying columns. Empty files and malformed rows fail
+without a partial summary.
+The audit never fills gaps, infers elapsed time, or reads nullable NodeSync
+timestamps. It leaves validation and publication unchanged.
+
 ---
 
 ## Sources
