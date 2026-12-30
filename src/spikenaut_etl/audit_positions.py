@@ -2,12 +2,18 @@
 
 from collections.abc import Iterator
 from dataclasses import dataclass
-from itertools import batched
+from itertools import islice
 from pathlib import Path
 
-from pydantic import ValidationError
+from pydantic import ConfigDict, TypeAdapter, ValidationError
 
 from .schemas import CleanGpuTelemetry
+
+# The legacy cleaner can retain a varying sensor with individual null readings.
+# Keep this tolerance local to the audit and require the published column set.
+_GPU_ROW = TypeAdapter(
+    dict[str, int | float | None], config=ConfigDict(strict=True, allow_inf_nan=False)
+)
 
 
 @dataclass
@@ -25,23 +31,34 @@ class PositionAudit:
 
 def _positions(path: Path, chunk_size: int) -> Iterator[int]:
     with path.open("rb") as source:
-        for chunk in batched(enumerate(source, start=1), chunk_size, strict=False):
+        lines = enumerate(source, start=1)
+        # Grow each chunk from actual lines, without reserving chunk_size slots.
+        while chunk := tuple(islice(lines, chunk_size)):
             for line_number, line in chunk:
                 if not line.strip():
                     continue
                 try:
-                    row = CleanGpuTelemetry.model_validate_json(line, strict=True)
+                    row = _GPU_ROW.validate_json(line)
                 except ValidationError as exc:
                     raise ValueError(
                         f"{path.name}:{line_number}: invalid Clean GPU row"
                     ) from exc
-                if row.row_index < 0:
-                    raise ValueError(f"{path.name}:{line_number}: negative row_index")
-                yield row.row_index
+                if row.keys() != CleanGpuTelemetry.model_fields.keys():
+                    raise ValueError(
+                        f"{path.name}:{line_number}: invalid Clean GPU columns"
+                    )
+                index = row["row_index"]
+                if type(index) is not int or index < 0:
+                    raise ValueError(f"{path.name}:{line_number}: invalid row_index")
+                yield index
 
 
 def audit_positions(vault: Path, *, chunk_size: int) -> PositionAudit:
-    """Count adjacent transitions, keeping only the first example of each defect."""
+    """Count adjacent transitions, keeping only the first example of each defect.
+
+    Only forward jumps add skipped positions. A decrease starts the next
+    comparison at the lower index, so skips can include previously seen positions.
+    """
     if chunk_size < 1:
         raise ValueError("chunk size must be positive")
     path = vault / "full_data" / "neuromorphic_data.jsonl"

@@ -1,11 +1,13 @@
 """Exercise the read-only CLI against a tiny synthetic Vault."""
 
 import json
+import sys
 from pathlib import Path
 
 import pytest
 
 from spikenaut_etl.cli import main
+from spikenaut_etl.pipeline import write_jsonl
 
 SENSORS = {
     "vddcr_gfx_v": 0.8,
@@ -43,6 +45,43 @@ def _write_gpu(vault, positions):
 
 def _snapshot(root):
     return {p: p.read_bytes() for p in root.rglob("*") if p.is_file()}
+
+
+@pytest.mark.parametrize("missing_fan", [False, True])
+def test_audit_accepts_cleaner_output(vault, capsys, missing_fan):
+    fixture = Path(__file__).parent / "fixtures" / "neuromorphic_data.jsonl"
+    rows = [json.loads(line) for line in fixture.read_bytes().splitlines()]
+    if missing_fan:
+        del rows[1]["telemetry"]["fan_speed_pct"]
+    raw = vault.parent / "raw"
+    write_jsonl(rows, raw / fixture.name)
+    args = [
+        "clean",
+        "--input",
+        str(raw),
+        "--only",
+        "neuromorphic_data",
+        "--output",
+        str(vault),
+        "--reports",
+        str(vault.parent / "reports"),
+    ]
+    assert main(args) == 0
+    capsys.readouterr()
+    before = _snapshot(vault)
+    if missing_fan:
+        published = before[vault / "full_data" / fixture.name]
+        assert json.loads(published.splitlines()[1])["fan_speed_pct"] is None
+    assert main(["audit-positions", "--input", str(vault)]) == 0
+    assert json.loads(capsys.readouterr().out)["rows"] == len(rows)
+    assert _snapshot(vault) == before
+
+
+def test_large_chunk_with_short_input(vault, capsys):
+    _write_gpu(vault, [30, 31])
+    args = ["audit-positions", "--input", str(vault), "--chunk-size", str(sys.maxsize)]
+    assert main(args) == 0
+    assert json.loads(capsys.readouterr().out)["rows"] == 2
 
 
 @pytest.mark.parametrize(
@@ -94,13 +133,25 @@ def test_positions_are_chunk_independent_and_read_only(vault, capsys, positions,
     assert len(outputs) == 1
 
 
-@pytest.mark.parametrize("position", [None, False, "31", 31.5, -1])
+@pytest.mark.parametrize("position", [None, False, "31", 31.0, 31.5, -1])
 def test_invalid_position_is_never_replaced_or_skipped(vault, capsys, position):
     _write_gpu(vault, [30, position, 32])
     assert main(["audit-positions", "--input", str(vault)]) == 1
     result = capsys.readouterr()
     assert not result.out
     assert "neuromorphic_data.jsonl:2:" in result.err
+
+
+@pytest.mark.parametrize("change", [{"power_w": "31"}, {"timestamp": None}, {}])
+def test_invalid_gpu_shape_or_sensor_fails(vault, capsys, change):
+    row = dict(SENSORS, row_index=30)
+    if change:
+        row.update(change)
+    else:
+        del row["power_w"]
+    write_jsonl([row], vault / "full_data" / "neuromorphic_data.jsonl")
+    assert main(["audit-positions", "--input", str(vault)]) == 1
+    assert "invalid Clean GPU" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("size, error", [("0", "chunk size"), ("1", "no Clean GPU rows")])
