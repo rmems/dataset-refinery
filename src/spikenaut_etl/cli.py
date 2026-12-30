@@ -3,6 +3,7 @@
     spikenaut-etl validate --input <dir>     gates only, writes nothing
     spikenaut-etl clean    --input <dir> --output <dir>
     spikenaut-etl report   --input <dir>
+    spikenaut-etl audit-positions --input <Vault> [--chunk-size N]
     spikenaut-etl build-v3 --input <dataset-repo> [--output <dataset-repo>]
     spikenaut-etl audit-v3 --input <dataset-repo> --output <audit-dir>
     spikenaut-etl prepare-anticipation --input <campaign.json> --output <prepared-dir>
@@ -34,9 +35,12 @@ needs the ``v3`` optional dependency (pyarrow + datasets).
 from __future__ import annotations
 
 import argparse
+import json
 import sys
+from dataclasses import asdict
 from pathlib import Path
 
+from .audit_positions import audit_positions
 from .contracts import IngestProfile
 from .pipeline import SOURCES, run_all
 
@@ -54,6 +58,7 @@ def build_parser() -> argparse.ArgumentParser:
             "validate",
             "clean",
             "report",
+            "audit-positions",
             "build-v3",
             "audit-v3",
             "prepare-anticipation",
@@ -71,6 +76,12 @@ def build_parser() -> argparse.ArgumentParser:
         "not something validate reads. For build-v3: the dataset repo "
         "checkout holding full_data/. For audit-v3: the v3 dataset checkout; "
         "for prepare-anticipation: the preassigned campaign JSON",
+    )
+    parser.add_argument(
+        "--chunk-size",
+        type=int,
+        default=1024,
+        help="lines per chunk for audit-positions (published Clean GPU only)",
     )
     parser.add_argument(
         "--output",
@@ -105,6 +116,15 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "clean" and args.output is None:
         print("error: --output is required for 'clean'", file=sys.stderr)
         return 2
+
+    if args.command == "audit-positions":
+        try:
+            report = audit_positions(args.input, chunk_size=args.chunk_size)
+        except (OSError, ValueError, OverflowError) as exc:
+            print(f"audit-positions failed: {exc}", file=sys.stderr)
+            return 1
+        print(json.dumps(asdict(report)))
+        return int(bool(report.gaps or report.duplicates or report.decreases))
 
     if args.command == "prepare-anticipation":
         if args.output is None:
