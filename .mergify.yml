@@ -37,6 +37,8 @@ queue_rules:
       - check-failure!=@cubic-dev-ai/cubic · AI code reviewer
       - check-pending!=@mergestorm-vortex/vortex-v2
       - check-failure!=@mergestorm-vortex/vortex-v2
+      - check-pending!=@amazon-q-developer/Amazon Q Developer
+      - check-failure!=@amazon-q-developer/Amazon Q Developer
       - check-success=dataset-refinery/reviewed-head
     merge_conditions: *required_conditions
 
