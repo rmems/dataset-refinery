@@ -10,6 +10,9 @@ queue_rules:
     merge_method: squash
     queue_conditions: &required_conditions
       - base=main
+      # Deliberate activation hold until an approved, app-qualified publisher
+      # can attest to reviewed-head evidence. See docs/merge-queue.md.
+      - base!=main
       - label=mergify-ready
       - -closed
       - -draft
@@ -30,16 +33,10 @@ queue_rules:
       - check-success=qlty check
       - check-success=@blocksorg/Blocks PR Review
       - check-success=@kilo-code-bot/Kilo Code Review
-      # The maintainer also verifies reviews that report through comments.
-      - check-pending!=@coderabbitai/CodeRabbit
-      - check-failure!=@coderabbitai/CodeRabbit
-      - check-pending!=@cubic-dev-ai/cubic · AI code reviewer
-      - check-failure!=@cubic-dev-ai/cubic · AI code reviewer
-      - check-pending!=@mergestorm-vortex/vortex-v2
-      - check-failure!=@mergestorm-vortex/vortex-v2
-      - check-pending!=@amazon-q-developer/Amazon Q Developer
-      - check-failure!=@amazon-q-developer/Amazon Q Developer
-      - check-success=dataset-refinery/reviewed-head
+      - check-success=@coderabbitai/CodeRabbit
+      - check-success=@cubic-dev-ai/cubic · AI code reviewer
+      - check-success=@mergestorm-vortex/vortex-v2
+      - check-success=@amazon-q-developer/Amazon Q Developer
     merge_conditions: *required_conditions
 
 commands_restrictions:
