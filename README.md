@@ -1,6 +1,7 @@
 # Dataset Refinery
 
 [![Maintainability](https://qlty.sh/gh/rmems/projects/dataset-refinery/maintainability.svg)](https://qlty.sh/gh/rmems/projects/dataset-refinery)
+[![CodeFactor grade](https://www.codefactor.io/repository/github/rmems/dataset-refinery/badge)](https://www.codefactor.io/repository/github/rmems/dataset-refinery)
 
 Dataset Refinery is the repository formerly named `spikenaut-telemetry-etl`.
 Its implemented pipeline cleans and validates Spikenaut SNN telemetry. The

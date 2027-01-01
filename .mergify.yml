@@ -1,0 +1,48 @@
+# RM-185: qualify the same pull request head at queue entry and merge.
+merge_queue:
+  max_parallel_checks: 1
+  queue_controls_comment: false
+
+queue_rules:
+  - name: default
+    batch_size: 1
+    max_checks_retries: 0
+    merge_method: squash
+    queue_conditions: &required_conditions
+      - base=main
+      # Deliberate activation hold until an approved, app-qualified publisher
+      # can attest to reviewed-head evidence. See docs/merge-queue.md.
+      - base!=main
+      - label=mergify-ready
+      - -closed
+      - -draft
+      - -conflict
+      - '#commits-behind=0'
+      - '#review-requested=0'
+      - '#changes-requested-reviews-by=0'
+      - '#review-threads-unresolved=0'
+      - check-success=CodeFactor
+      - check-success=@codefactor-io/CodeFactor
+      - check-success=@github-actions/test
+      - check-success=@github-actions/Qodana (python)
+      # A neutral Qodana report still requires maintainer review.
+      - or:
+          - check-success=@github-actions/Qodana for Python
+          - check-neutral=@github-actions/Qodana for Python
+      - check-success=@sonarqubecloud/SonarCloud Code Analysis
+      - check-success=qlty check
+      - check-success=@blocksorg/Blocks PR Review
+      - check-success=@kilo-code-bot/Kilo Code Review
+      - check-success=@coderabbitai/CodeRabbit
+      - check-success=@cubic-dev-ai/cubic · AI code reviewer
+      - check-success=@mergestorm-vortex/vortex-v2
+      - check-success=@amazon-q-developer/Amazon Q Developer
+    merge_conditions: *required_conditions
+
+commands_restrictions:
+  queue:
+    conditions: &manual_request
+      - sender=rmems
+      - and: *required_conditions
+  requeue:
+    conditions: *manual_request
